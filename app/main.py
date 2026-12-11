@@ -1,11 +1,11 @@
-"""学習用の地域ポータル CMS（脆弱構成・main ブランチ）。
+"""学習用の地域ポータル CMS（多層修正済み・solution ブランチ）。
 
-公開ページ・イベント申込・管理画面（ログイン、ファイル登録、申込者一覧）だけを持つ最小の CMS。
 実在するCMS製品の再現ではなく、教材用に自作した構成である。
 """
 import html
 import os
 import pathlib
+import re
 import secrets
 
 import psycopg
@@ -13,10 +13,15 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 DATABASE_URL = os.environ["DATABASE_URL"]
-WEBROOT = pathlib.Path(os.environ.get("WEBROOT", "/srv/webroot"))
-UPLOAD_DIR = WEBROOT / "uploads"
+WEBROOT = pathlib.Path(os.environ.get("WEBROOT", "/srv/public"))
+UPLOAD_DIR = pathlib.Path(os.environ.get("UPLOAD_DIR", "/srv/uploads"))
 SERVICE = "jusnity-portal-cms-lab"
-VARIANT = "vulnerable-main"
+VARIANT = "hardened-solution"
+
+# 層2対策：能動的コンテンツにならない種別だけを受け付ける（画像のみ）
+ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+# 層3対策：ファイル名は単純名のみ許す（区切り文字・..・絶対パスを無害化）
+SAFE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 SESSIONS: dict[str, int] = {}
@@ -129,12 +134,19 @@ async def admin_login(request: Request):
 async def admin_upload(request: Request, name: str = ""):
     if current_admin(request) is None:
         return err(401, "authentication_required")
-    if not name:
+    # 層3対策：単純名だけを許し、区切り文字・..・絶対パスを拒否する
+    if not SAFE_NAME.match(name):
         return err(400, "invalid_file_name")
+    # 層2対策：能動的コンテンツにならない種別だけを受け付ける
+    ext = pathlib.Path(name).suffix.lower()
+    if ext not in ALLOWED_EXT:
+        return err(415, "unsupported_media_type")
     data = await request.body()
-    # 脆弱：ファイル名をそのまま連結する（../ や絶対パスで公開領域の任意のファイルを上書きでき、
-    # 拡張子も中身も確かめないので .html や .js をそのまま公開領域に置ける）
-    dest = UPLOAD_DIR / name
+    if len(data) > 2_000_000:
+        return err(413, "file_too_large")
+    dest = (UPLOAD_DIR / name).resolve()
+    if dest.parent != UPLOAD_DIR.resolve():
+        return err(400, "invalid_file_name")
     with open(dest, "wb") as f:
         f.write(data)
     return JSONResponse({"stored": name, "url": f"/uploads/{name}", "bytes": len(data)}, status_code=201)

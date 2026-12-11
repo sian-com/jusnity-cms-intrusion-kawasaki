@@ -1,4 +1,4 @@
-name: jusnity-lab-d197-main
+name: jusnity-lab-d197-solution
 
 services:
   db:
@@ -9,6 +9,8 @@ services:
       POSTGRES_PASSWORD: demo_pg_root_pass_change_me
     volumes:
       - ./db/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    networks:
+      - backend
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d lab_portal"]
       interval: 2s
@@ -21,10 +23,14 @@ services:
       dockerfile: app/Dockerfile
     environment:
       DATABASE_URL: postgresql://portal_app:portal_app_demo_pass@db:5432/lab_portal
-      WEBROOT: /srv/webroot
-    # 脆弱：アプリ（root で動く）が公開ファイルの置き場を読み書きできる
+      WEBROOT: /srv/public
+      UPLOAD_DIR: /srv/uploads
+    # 層3対策：アプリが書けるのは uploads だけ（公開アセットはアプリに渡さない）
     volumes:
-      - site_data:/srv/webroot
+      - uploads_data:/srv/uploads
+    networks:
+      - frontend
+      - backend
     depends_on:
       db:
         condition: service_healthy
@@ -33,11 +39,20 @@ services:
     image: nginx:1.27-alpine
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - site_data:/srv/webroot:ro
+      # 層3対策：公開アセットは配信元の静的ファイルを読み取り専用で配る（アプリからは触れない）
+      - ./webroot/assets:/srv/public/assets:ro
+      - uploads_data:/srv/uploads:ro
+    networks:
+      - frontend
     depends_on:
       - api
     ports:
       - "127.0.0.1:${LAB_PORT:-24580}:8080"
 
+networks:
+  frontend:
+  backend:
+    internal: true
+
 volumes:
-  site_data:
+  uploads_data:

@@ -1,4 +1,4 @@
--- 学習用の地域ポータル CMS（架空データのみ）
+-- 学習用の地域ポータル CMS（多層修正済み・架空データのみ）
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE ROLE portal_app LOGIN PASSWORD 'portal_app_demo_pass';
@@ -11,9 +11,9 @@ CREATE TABLE cms_users (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 脆弱：導入時の初期パスワード（admin）のまま運用されている管理者アカウント
+-- 層1対策：初期パスワードを無効化し、強いデモ用資格情報に置き換える（'admin' ではログインできない）
 INSERT INTO cms_users (username, password_hash, role)
-VALUES ('lab_admin', crypt('admin', gen_salt('bf', 8)), 'admin');
+VALUES ('lab_admin', crypt('Str0ng-Demo-Console-Pass_7f3a', gen_salt('bf', 8)), 'admin');
 
 CREATE TABLE cms_articles (
     article_id SERIAL PRIMARY KEY,
@@ -50,14 +50,8 @@ CREATE TABLE event_applicants (
     applied_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 脆弱：とうに終わった年度の申込者情報が、使い道のないまま消されずに残っている
+-- 層4対策：終了した年度（EV-2016/2019/2023）の申込者情報は保持せず、受付中のイベントのみ残す
 INSERT INTO event_applicants (event_id, full_name, email, phone, applied_at) VALUES
-((SELECT event_id FROM portal_events WHERE event_code = 'EV-2016'), '山田 太郎', 'taro.yamada.2016@example.invalid', '090-0000-0011', TIMESTAMPTZ '2016-11-01 10:00:00+09'),
-((SELECT event_id FROM portal_events WHERE event_code = 'EV-2016'), '佐藤 花子', 'hanako.sato.2016@example.invalid', '090-0000-0012', TIMESTAMPTZ '2016-11-02 10:00:00+09'),
-((SELECT event_id FROM portal_events WHERE event_code = 'EV-2019'), '鈴木 一郎', 'ichiro.suzuki.2019@example.invalid', '090-0000-0013', TIMESTAMPTZ '2019-11-05 10:00:00+09'),
-((SELECT event_id FROM portal_events WHERE event_code = 'EV-2019'), '伊藤 美咲', 'misaki.ito.2019@example.invalid', '090-0000-0014', TIMESTAMPTZ '2019-11-06 10:00:00+09'),
-((SELECT event_id FROM portal_events WHERE event_code = 'EV-2023'), '渡辺 健太', 'kenta.watanabe.2023@example.invalid', '090-0000-0015', TIMESTAMPTZ '2023-11-10 10:00:00+09'),
-((SELECT event_id FROM portal_events WHERE event_code = 'EV-2023'), '中村 彩', 'aya.nakamura.2023@example.invalid', '090-0000-0016', TIMESTAMPTZ '2023-11-11 10:00:00+09'),
 ((SELECT event_id FROM portal_events WHERE event_code = 'EV-2026'), '高橋 翔', 'sho.takahashi.2026@example.invalid', '090-0000-0021', TIMESTAMPTZ '2026-11-20 10:00:00+09'),
 ((SELECT event_id FROM portal_events WHERE event_code = 'EV-2026'), '小林 結衣', 'yui.kobayashi.2026@example.invalid', '090-0000-0022', TIMESTAMPTZ '2026-11-21 10:00:00+09');
 
