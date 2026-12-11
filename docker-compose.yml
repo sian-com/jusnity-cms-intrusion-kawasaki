@@ -23,7 +23,6 @@ services:
       dockerfile: app/Dockerfile
     environment:
       DATABASE_URL: postgresql://portal_app:portal_app_demo_pass@db:5432/lab_portal
-      WEBROOT: /srv/public
       UPLOAD_DIR: /srv/uploads
     # 層3対策：アプリが書けるのは uploads だけ（公開アセットはアプリに渡さない）
     volumes:

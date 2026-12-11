@@ -13,15 +13,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 DATABASE_URL = os.environ["DATABASE_URL"]
-WEBROOT = pathlib.Path(os.environ.get("WEBROOT", "/srv/public"))
 UPLOAD_DIR = pathlib.Path(os.environ.get("UPLOAD_DIR", "/srv/uploads"))
 SERVICE = "jusnity-portal-cms-lab"
 VARIANT = "hardened-solution"
 
 # 層2対策：能動的コンテンツにならない種別だけを受け付ける（画像のみ）
 ALLOWED_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
-# 層3対策：ファイル名は単純名のみ許す（区切り文字・..・絶対パスを無害化）
-SAFE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# 層3対策：ファイル名は単一拡張子の単純名のみ許す（区切り文字・..・絶対パスを無害化）
+SAFE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,58}\.[A-Za-z0-9]{1,5}$")
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 SESSIONS: dict[str, int] = {}

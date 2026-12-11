@@ -57,5 +57,5 @@ INSERT INTO event_applicants (event_id, full_name, email, phone, applied_at) VAL
 
 GRANT USAGE ON SCHEMA public TO portal_app;
 GRANT SELECT ON cms_users, cms_articles, portal_events TO portal_app;
-GRANT SELECT, INSERT, DELETE ON event_applicants TO portal_app;
+GRANT SELECT, INSERT ON event_applicants TO portal_app;
 GRANT USAGE, SELECT ON SEQUENCE event_applicants_applicant_id_seq TO portal_app;
