@@ -3,21 +3,32 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+if [[ -z "${LAB_PORT:-}" && -f .env ]]; then
+  env_port="$(grep -E '^[[:space:]]*LAB_PORT=' .env | tail -n1 | cut -d= -f2- | tr -d '[:space:]"'\''' || true)"
+  if [[ -n "$env_port" ]]; then
+    LAB_PORT="$env_port"
+  fi
+fi
 PORT="${LAB_PORT:-24580}"
 BASE_URL="http://127.0.0.1:${PORT}"
 SERVICE_ID="jusnity-portal-cms-lab"
+EXPECTED_VARIANT="vulnerable-main"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 RUN_ID="$(python3 -c 'import secrets; print(secrets.token_hex(4))')"
 
-echo "=== [0] Waiting for ${SERVICE_ID} on ${BASE_URL}/ready ==="
+echo "=== [0] Waiting for ${SERVICE_ID} (${EXPECTED_VARIANT}) on ${BASE_URL}/ready ==="
 ready_ok=0
 for _ in $(seq 1 40); do
   resp="$(curl -fsS -m 2 "${BASE_URL}/ready" 2>/dev/null || true)"
   if printf '%s' "$resp" | python3 -c 'import sys,json; d=json.load(sys.stdin); sys.exit(0 if d.get("service")=="jusnity-portal-cms-lab" else 1)' 2>/dev/null; then
-    ready_ok=1
-    break
+    if printf '%s' "$resp" | python3 -c 'import sys,json; d=json.load(sys.stdin); sys.exit(0 if d.get("variant")=="vulnerable-main" else 1)' 2>/dev/null; then
+      ready_ok=1
+      break
+    fi
+    echo "ERROR: ${SERVICE_ID} on ${BASE_URL} is not variant=${EXPECTED_VARIANT} (resp=${resp})" >&2
+    exit 1
   fi
   sleep 1
 done
